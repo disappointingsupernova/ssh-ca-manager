@@ -114,8 +114,15 @@ install -o root -g root -m 755 "${REPO_DIR}/bin/ssh-host-ca-manager"    "${BIN_H
 if [[ ! -f $CONF_FILE ]]; then
     mkdir -p "$CONF_DIR"
     install -o root -g root -m 640 "${REPO_DIR}/config/ssh-ca-manager.conf.example" "$CONF_FILE"
+    # Record where the repo lives so --update can find it.
+    sed -i "s|^# SSH_CA_MANAGER_REPO=.*|SSH_CA_MANAGER_REPO=${REPO_DIR}|" "$CONF_FILE"
     echo "Config installed to ${CONF_FILE} — edit before first use."
 else
+    # Ensure SSH_CA_MANAGER_REPO is present in an existing config.
+    if ! grep -q '^SSH_CA_MANAGER_REPO=' "$CONF_FILE"; then
+        echo "SSH_CA_MANAGER_REPO=${REPO_DIR}" >> "$CONF_FILE"
+        echo "Added SSH_CA_MANAGER_REPO=${REPO_DIR} to existing config."
+    fi
     echo "Config already exists at ${CONF_FILE} — not overwritten."
 fi
 
