@@ -1,0 +1,48 @@
+name: Unreleased changes check
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  check-unreleased:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check unreleased changes since last tag
+        run: |
+          THRESHOLD_LINES=200
+          THRESHOLD_COMMITS=10
+
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+
+          if [[ -z $LAST_TAG ]]; then
+            echo "No tags found — skipping check."
+            exit 0
+          fi
+
+          COMMIT_COUNT=$(git rev-list "${LAST_TAG}..HEAD" --count)
+          LINES_CHANGED=$(git diff --shortstat "${LAST_TAG}..HEAD" \
+            | awk '{added+=$4; removed+=$6} END {print added+removed}')
+
+          echo "Last tag:        ${LAST_TAG}"
+          echo "Commits since:   ${COMMIT_COUNT}"
+          echo "Lines changed:   ${LINES_CHANGED}"
+          echo "Thresholds:      ${THRESHOLD_COMMITS} commits / ${THRESHOLD_LINES} lines"
+
+          WARN=0
+          if (( COMMIT_COUNT >= THRESHOLD_COMMITS )); then
+            echo "::warning::${COMMIT_COUNT} commits have not been tagged since ${LAST_TAG} (threshold: ${THRESHOLD_COMMITS})"
+            WARN=1
+          fi
+          if (( LINES_CHANGED >= THRESHOLD_LINES )); then
+            echo "::warning::${LINES_CHANGED} lines changed since ${LAST_TAG} without a release tag (threshold: ${THRESHOLD_LINES})"
+            WARN=1
+          fi
+
+          if (( WARN == 0 )); then
+            echo "OK — within thresholds."
+          fi
