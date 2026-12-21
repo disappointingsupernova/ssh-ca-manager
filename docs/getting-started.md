@@ -4,9 +4,9 @@
 
 - Linux (offline/air-gapped CA machine recommended)
 - Root access
-- `openssh-server` or at minimum `openssh-client` (provides `ssh-keygen`)
+- `openssh-client` or `openssh-server` (provides `ssh-keygen`)
 - `util-linux` (provides `flock`)
-- Standard GNU coreutils (`awk`, `sed`, `find`, `date`, `mktemp`, `stat`, `sha256sum`)
+- GNU coreutils (`awk`, `sed`, `find`, `date`, `mktemp`, `stat`, `sha256sum`)
 
 ## Installation
 
@@ -18,10 +18,7 @@ cd /opt/ssh-ca-manager-repo
 sudo bash install.sh
 ```
 
-This installs:
-- Scripts to `/opt/ssh-ca-manager/lib/`
-- Entry points to `/usr/bin/ssh-ca-manager` and `/usr/bin/ssh-host-ca-manager`
-- Example config to `/etc/ssh-ca-manager/config` (only if not already present)
+The installer checks for missing dependencies and installs them via `apt`, `dnf`, or `yum` if needed. It then copies scripts to `/opt/ssh-ca-manager/lib/`, installs entry points to `/usr/bin/`, and writes an initial config to `/etc/ssh-ca-manager/config` if one is not already present.
 
 ## Configuration
 
@@ -36,7 +33,7 @@ SSH_CA_KRL_NAME=bonnyfields.krl
 
 ## Generating CA Keys
 
-If you do not have CA keys yet, generate them manually before first use. The tool manages existing keys — it does not generate the initial CA keys for you, by design.
+The tool manages existing keys and does not generate the initial CA key pair. Run the following once on the CA machine before first use:
 
 ```bash
 mkdir -p /root/ssh-ca
@@ -57,13 +54,13 @@ chmod 644 bonnyfields_ssh_user_ca.pub bonnyfields_ssh_host_ca.pub
 
 ## First Run
 
+Check CA key presence, permissions, and consistency:
+
 ```bash
 ssh-ca-manager --ca-health
 ```
 
-This checks CA key presence, permissions, and consistency without entering the interactive menu.
-
-To enter the interactive menu:
+Open the interactive menu:
 
 ```bash
 ssh-ca-manager
@@ -90,28 +87,28 @@ sequenceDiagram
 
 1. Obtain the user's public key (e.g. `~/.ssh/id_ed25519.pub`)
 2. Run `ssh-ca-manager` and choose **1) Sign new user key**
-3. Provide the public key path or paste the key
+3. Provide the public key path or paste the key inline
 4. Set a key ID (e.g. `louis-2025`), principal(s) (e.g. `superadmin`), and validity (e.g. `-5m:+26w`)
-5. Confirm — the signed certificate is saved to `user_keys/` and printed to stdout
+5. Confirm and the signed certificate is saved to `user_keys/` and printed to stdout
 
-Copy the certificate line to the client:
+Copy the certificate to the client:
 
 ```bash
 # On the client machine
 cat >> ~/.ssh/id_ed25519-cert.pub   # paste the certificate line
 ```
 
-Configure the client's `~/.ssh/config` or use `-i ~/.ssh/id_ed25519-cert.pub` directly.
+Use `-i ~/.ssh/id_ed25519-cert.pub` or configure it in `~/.ssh/config`.
 
 ## Distributing Trust to Servers
 
-After signing, export the public trust material:
+Export the public trust material from the CA machine:
 
 ```bash
 ssh-ca-manager --export-trust
 ```
 
-This creates a timestamped bundle in `exports/` containing the CA public keys and KRL. Transfer these to managed servers via your authenticated distribution process (e.g. Ansible, SCP over a trusted channel).
+This creates a timestamped directory under `exports/` containing the CA public keys, KRL, and a SHA256SUMS file. Transfer the contents to managed servers via an authenticated channel (e.g. Ansible, SCP).
 
 On each managed server, configure sshd:
 
