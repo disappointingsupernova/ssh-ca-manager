@@ -1,6 +1,6 @@
 # ssh-ca-manager
 
-OpenSSH Certificate Authority manager for offline/air-gapped CA machines. Manages the full lifecycle of SSH certificates — issuance, renewal, revocation, and trust export — for both user and host certificates.
+OpenSSH Certificate Authority manager for offline/air-gapped CA machines. Covers the full lifecycle of SSH certificates: issuance, renewal, revocation, and trust export for both user and host certificates.
 
 ## Features
 
@@ -11,7 +11,7 @@ OpenSSH Certificate Authority manager for offline/air-gapped CA machines. Manage
 - CA rotation preparation with overlap trust bundles
 - Trust material export for distribution to managed servers
 - Server-side companion tool for host certificate installation and user CA trust management
-- Configurable via `/etc/ssh-ca-manager/config` — no hardcoded paths or names
+- Configurable via `/etc/ssh-ca-manager/config` with no hardcoded paths or names
 - Enforces secure permissions on CA directory and key files at startup
 
 ## How It Works
@@ -80,8 +80,8 @@ ssh-ca-manager/
 ├── README.md
 ├── install.sh                        # Installer (run as root)
 ├── bin/
-│   ├── ssh-ca-manager                # Entry point → /usr/bin/ssh-ca-manager
-│   └── ssh-host-ca-manager           # Entry point → /usr/bin/ssh-host-ca-manager
+│   ├── ssh-ca-manager                # Entry point -> /usr/bin/ssh-ca-manager
+│   └── ssh-host-ca-manager           # Entry point -> /usr/bin/ssh-host-ca-manager
 ├── lib/
 │   ├── ssh-ca-manager.sh             # Core CA management script
 │   └── ssh-host-ca-manager.sh        # Server-side companion script
@@ -96,10 +96,10 @@ ssh-ca-manager/
 
 ## Documentation
 
-- [Architecture](docs/architecture.md) — components, config, directory layout, security model
-- [Getting Started](docs/getting-started.md) — installation, CA key generation, first certificate
-- [Operations](docs/operations.md) — signing, renewal, revocation, rotation, host certificates
-- [Security](docs/security.md) — threat model, key material handling, recommendations
+- [Architecture](docs/architecture.md)
+- [Getting Started](docs/getting-started.md)
+- [Operations](docs/operations.md)
+- [Security](docs/security.md)
 
 ## Requirements
 
