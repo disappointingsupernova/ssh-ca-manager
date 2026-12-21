@@ -19,15 +19,16 @@ jobs:
           echo "format=${FORMAT}" >> "$GITHUB_OUTPUT"
           echo "Repository object format: ${FORMAT}"
 
-      - name: Clone repository with correct object format
+      - name: Checkout repository
         run: |
-          git clone \
-            --object-format=${{ steps.objfmt.outputs.format }} \
-            --filter=blob:none \
-            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" \
-            repo
-          cd repo
-          git fetch --tags
+          FORMAT=${{ steps.objfmt.outputs.format }}
+          REPO_URL="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+
+          mkdir repo && cd repo
+          git init --object-format="${FORMAT}"
+          git remote add origin "${REPO_URL}"
+          git fetch --prune --tags origin
+          git checkout FETCH_HEAD
 
       - name: Check unreleased changes since last tag
         working-directory: repo
