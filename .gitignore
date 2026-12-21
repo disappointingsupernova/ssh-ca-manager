@@ -1,0 +1,14 @@
+# Editor and OS artefacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Shell test output
+*.log
+
+# Local environment overrides — never commit real config with key paths or names
+.env
