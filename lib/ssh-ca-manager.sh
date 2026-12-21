@@ -530,7 +530,7 @@ select_cert() {
     for i in "${!files[@]}"; do
         f=${files[i]}
         inspect_certificate "$f" "$expected_type"
-        printf '  %2d) [%-13s] %s — %s\n' "$((i+1))" "$inventory_state" "${f##*/}" "$expiry_display"
+        printf '  %2d) [%-13s] %s  %s\n' "$((i+1))" "$inventory_state" "${f##*/}" "$expiry_display"
         [[ -z $inventory_note ]] || printf '      %s\n' "$inventory_note"
     done
     ask 'Select certificate (0 to cancel)'
@@ -592,6 +592,74 @@ renew() {
     printf '\nExisting certificate:\n%s\n\n' "$details"
     ask 'New validity' '-5m:+26w'
     validity=$REPLY
+    issue
+}
+
+# Re-sign an existing certificate with a new unique serial, preserving all
+# other fields exactly. Used to resolve duplicate serial collisions from
+# certificates issued manually before the tool managed serials.
+reissue() {
+    choose_type "$1" || return 1
+    select_cert || return 1
+    [[ -f $pub ]] || { error "Original public key is missing: $pub"; return 1; }
+    valid_stem "$stem" || { error "Unsupported filename: $stem"; return 1; }
+    validate_key "$pub" || { error "Invalid original public key: $pub"; return 1; }
+    cp -- "$work/validated.pub" "$work/request.pub" || return 1
+
+    local details actual_ca actual_type critical ext
+    details=$(ssh-keygen -L -f "$cert") || return 1
+    actual_ca=$(awk '$1=="Signing" && $2=="CA:" {print $4; exit}' <<< "$details")
+    actual_type=$(awk '$1=="Type:" {print $3; exit}' <<< "$details")
+    [[ $actual_ca == "$(fingerprint "$ca.pub")" && $actual_type == "$1" &&
+       $(fingerprint "$cert") == "$(fingerprint "$pub")" ]] || {
+        error "The existing certificate, CA and public key do not match."; return 1;
+    }
+
+    key_id=$(sed -n 's/^[[:space:]]*Key ID: "\(.*\)"$/\1/p' <<< "$details")
+    principals=$(awk '
+        /^[[:space:]]*Principals:/ {p=1; next}
+        /^[[:space:]]*Critical Options:/ {p=0}
+        p {sub(/^[[:space:]]+/, ""); printf "%s%s", sep, $0; sep=","}
+    ' <<< "$details")
+    [[ -n $key_id ]] && valid_principals "$principals" || {
+        error "Cannot safely recover explicit principals and key ID"; return 1;
+    }
+
+    critical=$(awk '/^[[:space:]]*Critical Options:/ {sub(/^[[:space:]]*Critical Options:[[:space:]]*/, ""); print; exit}' <<< "$details")
+    [[ $critical == '(none)' ]] || { error "Custom critical options require manual re-issue."; return 1; }
+    options=()
+    if [[ $1 == user ]]; then
+        options=(-O clear)
+        while IFS= read -r ext; do
+            case "$ext" in
+                ''|'(none)') ;;
+                permit-X11-forwarding|permit-agent-forwarding|permit-port-forwarding|permit-pty|permit-user-rc|no-touch-required)
+                    options+=(-O "$ext") ;;
+                *) error "Custom extension '$ext' requires manual re-issue."; return 1 ;;
+            esac
+        done < <(awk '/^[[:space:]]*Extensions:/ {p=1; sub(/^[[:space:]]*Extensions:[[:space:]]*/, ""); if(length) print; next} p {sub(/^[[:space:]]+/, ""); print}' <<< "$details")
+    else
+        ext=$(sed -n 's/^[[:space:]]*Extensions:[[:space:]]*//p' <<< "$details")
+        [[ $ext == '(none)' ]] || { error "Custom host extensions require manual re-issue."; return 1; }
+    fi
+
+    # Preserve the exact validity window from the existing certificate.
+    local valid_line start_ts end_ts
+    valid_line=$(sed -n 's/^[[:space:]]*Valid: *//p' <<< "$details")
+    if [[ $valid_line =~ ^from\ ([^[:space:]]+)\ to\ ([^[:space:]]+)$ ]]; then
+        start_ts=${BASH_REMATCH[1]}
+        end_ts=${BASH_REMATCH[2]}
+        validity="$(date -d "$start_ts" +%Y%m%d%H%M%S):$(date -d "$end_ts" +%Y%m%d%H%M%S)"
+    elif [[ $valid_line == forever ]]; then
+        validity='always:forever'
+    else
+        error "Cannot parse validity window from existing certificate; use Renew instead."
+        return 1
+    fi
+
+    printf '\nExisting certificate:\n%s\n\n' "$details"
+    printf 'A new certificate will be issued with a unique serial and the same validity window: %s\n' "$validity"
+    printf 'The existing certificate will be archived. Distribute the new certificate to the user.\n'
     issue
 }
 
@@ -764,7 +832,7 @@ esac
 inventory attention
 while true; do
     printf '\n%s SSH CA\n' "$CA_NAME"
-    printf '  1) Sign new user key\n  2) Sign new host key\n  3) Renew user certificate\n  4) Renew host certificate\n  5) Certificate inventory\n  6) CA health / key-pair verification\n  7) Prepare a CA rotation\n  8) Revocation management (KRL)\n  9) Export public trust material\n 10) Verify a detached CA signature\n  0) Exit\n'
+    printf '  1) Sign new user key\n  2) Sign new host key\n  3) Renew user certificate\n  4) Renew host certificate\n  5) Certificate inventory\n  6) CA health / key-pair verification\n  7) Prepare a CA rotation\n  8) Revocation management (KRL)\n  9) Export public trust material\n 10) Verify a detached CA signature\n 11) Re-issue user cert with new serial (fix duplicate)\n 12) Re-issue host cert with new serial (fix duplicate)\n  0) Exit\n'
     ask 'Choice'
     case "$REPLY" in
         1) sign_new user || : ;;
@@ -777,7 +845,13 @@ while true; do
         8) manage_revocation || : ;;
         9) export_trust || : ;;
         10) verify_detached || : ;;
+        11) reissue user || : ;;
+        12) reissue host || : ;;
         0) exit 0 ;;
         *) echo 'Invalid choice.' ;;
     esac
 done
+
+esac
+
+
