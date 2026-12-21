@@ -19,16 +19,18 @@ jobs:
           echo "format=${FORMAT}" >> "$GITHUB_OUTPUT"
           echo "Repository object format: ${FORMAT}"
 
-      - name: Initialise repository with correct object format
+      - name: Clone repository with correct object format
         run: |
-          git init --object-format=${{ steps.objfmt.outputs.format }} \
-            "$GITHUB_WORKSPACE"
-
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+          git clone \
+            --object-format=${{ steps.objfmt.outputs.format }} \
+            --filter=blob:none \
+            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" \
+            repo
+          cd repo
+          git fetch --tags
 
       - name: Check unreleased changes since last tag
+        working-directory: repo
         run: |
           THRESHOLD_LINES=200
           THRESHOLD_COMMITS=10
