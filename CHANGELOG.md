@@ -5,7 +5,19 @@ All notable changes to this project will be documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] - 2025-01-01
+## [1.1.0] - 2026-12-21
+
+### Added
+- `--update` flag on `ssh-ca-manager` wrapper: pulls latest changes from the
+  source repository and re-runs `install.sh` to deploy them
+- `reissue` command (menu options 11 and 12) to re-sign an existing certificate
+  with a new unique serial while preserving all other fields exactly, resolving
+  duplicate serial warnings from certificates issued before the tool managed serials
+- `install.sh` now writes `SSH_CA_MANAGER_REPO` into the config automatically
+  so `--update` works without manual config edits
+- `SSH_CA_MANAGER_REPO` documented in `config/ssh-ca-manager.conf.example`
+
+## [1.0.0] - 2026-12-21
 
 ### Added
 - Core CA management script (`lib/ssh-ca-manager.sh`) covering sign, renew,
