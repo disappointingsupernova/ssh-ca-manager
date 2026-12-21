@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# /usr/bin/ssh-ca-manager — thin entry point, installed to PATH.
+# Loads config then execs the real script from the install directory.
+set -uo pipefail
+
+INSTALL_DIR="/opt/ssh-ca-manager"
+
+# Load config: first match wins.
+for cfg in \
+    "/etc/ssh-ca-manager/config" \
+    "${HOME}/.ssh-ca-manager/config" \
+    "${INSTALL_DIR}/.env"; do
+    if [[ -f $cfg && ! -L $cfg ]]; then
+        # shellcheck source=/dev/null
+        source "$cfg"
+        break
+    fi
+done
+
+exec "${INSTALL_DIR}/lib/ssh-ca-manager.sh" "$@"
