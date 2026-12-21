@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# /usr/bin/ssh-host-ca-manager — thin entry point, installed to PATH.
+set -uo pipefail
+
+INSTALL_DIR="/opt/ssh-ca-manager"
+
+for cfg in \
+    "/etc/ssh-ca-manager/config" \
+    "${HOME}/.ssh-ca-manager/config" \
+    "${INSTALL_DIR}/.env"; do
+    if [[ -f $cfg && ! -L $cfg ]]; then
+        # shellcheck source=/dev/null
+        source "$cfg"
+        break
+    fi
+done
+
+exec "${INSTALL_DIR}/lib/ssh-host-ca-manager.sh" "$@"
