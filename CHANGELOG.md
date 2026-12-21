@@ -5,6 +5,16 @@ All notable changes to this project will be documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-21
+
+### Added
+- GitHub Actions workflow to warn when unreleased commits or line changes
+  exceed configurable thresholds since the last tag (10 commits / 200 lines)
+
+### Fixed
+- Workflow checkout detects repository object format dynamically via the
+  GitHub API, supporting both sha1 and sha256 repositories
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

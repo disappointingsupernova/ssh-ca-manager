@@ -8,9 +8,23 @@ jobs:
   check-unreleased:
     runs-on: ubuntu-latest
     steps:
+      - name: Detect repository object format
+        id: objfmt
+        run: |
+          # GitHub exposes the object format via the API — no clone needed.
+          FORMAT=$(curl -sf \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}" \
+            | jq -r '.object_format // "sha1"')
+          echo "format=${FORMAT}" >> "$GITHUB_OUTPUT"
+          echo "Repository object format: ${FORMAT}"
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+        env:
+          GIT_OBJECT_FORMAT: ${{ steps.objfmt.outputs.format }}
 
       - name: Check unreleased changes since last tag
         run: |
