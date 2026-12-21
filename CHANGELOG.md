@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project will be documented here.
+
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2025-01-01
+
+### Added
+- Core CA management script (`lib/ssh-ca-manager.sh`) covering sign, renew,
+  revoke, inventory, CA health, rotation preparation, and trust export
+- Server-side companion script (`lib/ssh-host-ca-manager.sh`) with audit,
+  request, install, and add-user-ca subcommands
+- Thin entry-point wrappers in `bin/` installed to `/usr/bin/`
+- Config loading from `/etc/ssh-ca-manager/config`, `~/.ssh-ca-manager/config`,
+  or `/opt/ssh-ca-manager/.env` with no hardcoded site-specific values
+- `install.sh` with prerequisite detection and automatic installation via
+  apt, dnf, or yum
+- Permission enforcement at startup: CA directory `700`, private keys `600`,
+  public keys `644`, all managed subdirectories `700`
+- Example configuration file at `config/ssh-ca-manager.conf.example`
+- Documentation: architecture, getting started, operations, and security
