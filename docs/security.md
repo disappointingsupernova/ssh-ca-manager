@@ -2,14 +2,14 @@
 
 ## Threat Model
 
-This tool is designed to run on an **offline or air-gapped CA machine**. The primary threats it defends against are:
+The tool is designed for an **offline or air-gapped CA machine**. The main risks it addresses are:
 
 - Accidental exposure of CA private key material
-- Issuance of certificates with duplicate serials (enabling KRL bypass)
+- Duplicate serial issuance, which would allow KRL bypass
 - Symlink attacks against CA state files
-- Concurrent execution causing race conditions
-- Importing malformed or malicious public keys
-- Signing with a compromised or mismatched CA
+- Race conditions from concurrent execution
+- Malformed or malicious public keys being signed
+- Signing against a mismatched or compromised CA
 
 ## Defence Layers
 
@@ -41,60 +41,37 @@ flowchart TD
 
 ## Key Material
 
-- CA private keys are **never displayed, exported, or transmitted** by any code path
-- Private keys are enforced to mode `600` (owner read-only) on every startup
-- Public keys are enforced to mode `644`
-- The CA directory is enforced to mode `700` on every startup
-- All managed subdirectories (`user_keys`, `host_keys`, `archive`, `rotations`, `exports`, `revocations`) are enforced to `700`
-- Symlinks anywhere in the CA directory are rejected at startup and abort execution
+CA private keys are never displayed, exported, or passed through any code path that could leak them. On every startup the tool enforces `600` on private keys, `644` on public keys, `700` on the CA directory, and `700` on all managed subdirectories (`user_keys`, `host_keys`, `archive`, `rotations`, `exports`, `revocations`). Any symlink found in the CA directory causes an immediate abort.
 
 ## Input Validation
 
-- Public keys are validated against a strict regex before any signing operation
-- Keys are rejected if they contain newlines, carriage returns, options prefixes, or certificate material
-- `ssh-keygen -l` is run against every validated key as a secondary check
-- Certificate type (user/host) is verified against the expected folder after signing
-- The signing CA fingerprint is verified against the issued certificate before it is committed
+Public keys are checked against a strict regex before signing. Keys containing newlines, carriage returns, options prefixes, or certificate material are rejected outright. `ssh-keygen -l` is run as a secondary check on every validated key. After signing, the certificate's declared type and CA fingerprint are verified against what was expected before the file is committed to disk.
 
 ## Serial Integrity
 
-- A flock on `.ca-manager.lock` prevents two instances running concurrently
-- The serial high-water mark in `.last-serial` is updated atomically via a temp file and `mv`
-- All existing certificates in `user_keys/`, `host_keys/`, and `archive/` are scanned on each issuance to detect manually issued certificates that may have advanced the serial counter
-- Serial zero is explicitly rejected for revocation (it would revoke by key ID, not serial)
+A flock on `.ca-manager.lock` prevents two instances running at the same time. The serial high-water mark in `.last-serial` is written atomically via a temp file and `mv`. On each issuance, all certificates in `user_keys/`, `host_keys/`, and `archive/` are scanned to catch any manually issued certificates that may have advanced the counter. Serial zero is rejected for revocation as it would revoke by key ID rather than serial.
 
 ## KRL Management
 
-- The KRL is updated atomically: a staged copy is built, verified, then moved into place
-- The previous KRL is archived before replacement
-- A new KRL is verified to actually contain the revoked entry before the old one is replaced
-- Active CA signing keys cannot be added to the KRL through the tool
+KRL updates are staged, verified to contain the revoked entry, then moved atomically into place. The previous KRL is archived before replacement. Active CA signing keys are blocked from being added to the KRL.
 
-## Host Certificate Installer (`ssh-host-ca-manager`)
+## Host Certificate Installer
 
-- Never generates host keys
-- Never modifies `sshd_config`
-- Only installs to a path already configured as `HostCertificate` — refuses otherwise
-- Validates certificate type, signing CA, principal, and validity before installing
-- Backs up the existing certificate before any change
-- Rolls back atomically on install failure, config test failure, or reload failure
-- Uses `systemctl reload` (not restart) to avoid dropping active sessions
-- Requires an independently supplied trusted CA bundle for signer verification — never trusts the certificate's own claimed signer
+`ssh-host-ca-manager` will only install to a path already configured as `HostCertificate` in sshd and will refuse to generate host keys or modify `sshd_config`. Before installing, it validates the certificate type, signing CA, principal, and validity window. The existing certificate is backed up first. If the install, config test, or reload fails, the previous certificate is restored. `systemctl reload` is used rather than restart to avoid dropping active sessions. The signing CA is verified against an independently supplied trust bundle, not against the certificate's own claimed signer.
 
-## What This Tool Does Not Do
+## Limitations
 
-- Does not protect against a root-level attacker on the CA machine itself
-- Does not provide a tamper-proof audit trail (`events.log` is append-only but not signed)
-- Does not manage sshd configuration on servers
-- Does not automate certificate distribution — export bundles must be transferred manually
-- Does not enforce certificate expiry on remote systems — that is sshd's responsibility
-- Does not rotate CAs automatically — rotation is a deliberate operator process
+- A root-level attacker on the CA machine can bypass all controls
+- `events.log` is append-only and unsigned; it is a convenience record, not a tamper-proof audit trail
+- Certificate distribution is manual; the tool exports bundles but does not push them anywhere
+- Certificate expiry is enforced by sshd on remote systems, not by this tool
+- CA rotation requires manual steps throughout; nothing is automated
 
 ## Recommendations
 
-- Run the CA on a dedicated offline machine, powered on only when issuing or renewing certificates
-- Encrypt CA private keys with a strong passphrase (`ssh-keygen -p -a 100`)
+- Keep the CA machine offline and power it on only when issuing or renewing certificates
+- Protect CA private keys with a strong passphrase (`ssh-keygen -p -a 100`)
 - Verify CA fingerprints out-of-band before distributing trust to servers
-- Keep `events.log` and ship it to an external log store if tamper-evidence is required
-- Restrict physical and logical access to the CA machine to named operators only
-- Test a new SSH connection after every host certificate install before closing your existing session
+- Forward `events.log` to an external log store if tamper-evidence is a requirement
+- Restrict access to the CA machine to named operators only
+- Always test a new SSH connection after installing a host certificate before closing your existing session
