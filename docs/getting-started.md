@@ -13,7 +13,7 @@
 Clone the repository and run the installer as root:
 
 ```bash
-git clone https://github.com/yourorg/ssh-ca-manager /opt/ssh-ca-manager-repo
+git clone https://github.com/disappointingsupernova/ssh-ca-manager /opt/ssh-ca-manager-repo
 cd /opt/ssh-ca-manager-repo
 sudo bash install.sh
 ```
