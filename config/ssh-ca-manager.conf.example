@@ -1,0 +1,15 @@
+# ssh-ca-manager configuration
+# Copy to /etc/ssh-ca-manager/config or ~/.ssh-ca-manager/config
+
+# Directory where CA keys, certificates, and state files live.
+SSH_CA_DIR=/root/ssh-ca
+
+# Prefix used for CA key filenames.
+# Keys will be: ${SSH_CA_NAME}_user_ca and ${SSH_CA_NAME}_host_ca
+SSH_CA_NAME=bonnyfields
+
+# KRL filename (relative to SSH_CA_DIR/revocations/).
+SSH_CA_KRL_NAME=bonnyfields.krl
+
+# Days before expiry to flag certificates as EXPIRING (default: 30).
+# SSH_CA_WARN_DAYS=30
