@@ -11,7 +11,6 @@ jobs:
       - name: Detect repository object format
         id: objfmt
         run: |
-          # GitHub exposes the object format via the API — no clone needed.
           FORMAT=$(curl -sf \
             -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
             -H "Accept: application/vnd.github+json" \
@@ -20,11 +19,14 @@ jobs:
           echo "format=${FORMAT}" >> "$GITHUB_OUTPUT"
           echo "Repository object format: ${FORMAT}"
 
+      - name: Initialise repository with correct object format
+        run: |
+          git init --object-format=${{ steps.objfmt.outputs.format }} \
+            "$GITHUB_WORKSPACE"
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-        env:
-          GIT_OBJECT_FORMAT: ${{ steps.objfmt.outputs.format }}
 
       - name: Check unreleased changes since last tag
         run: |
