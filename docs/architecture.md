@@ -2,7 +2,7 @@
 
 ## Overview
 
-ssh-ca-manager is a self-contained OpenSSH Certificate Authority management tool designed to run on an offline or air-gapped CA machine. It manages the full lifecycle of SSH certificates — issuance, renewal, revocation, and trust export — without any network dependencies.
+ssh-ca-manager runs on an offline or air-gapped CA machine and manages the full lifecycle of SSH certificates without any network dependencies.
 
 ## Component Overview
 
@@ -36,35 +36,24 @@ graph TD
 Thin shell wrapper installed to `/usr/bin/ssh-ca-manager`. Loads config from the first available location (see [Configuration](#configuration)) then execs the real script. This is the only entry point operators interact with directly.
 
 ### `bin/ssh-host-ca-manager`
-Companion wrapper installed to `/usr/bin/ssh-host-ca-manager`. Runs on managed Linux SSH servers — not the CA machine — to audit, install certificates, and manage user CA trust.
+Companion wrapper installed to `/usr/bin/ssh-host-ca-manager`. Runs on managed Linux SSH servers, not the CA machine, to audit, install certificates, and manage user CA trust.
 
 ### `lib/ssh-ca-manager.sh`
-Core CA management script. Handles:
-- Signing new user and host keys
-- Renewing existing certificates
-- Certificate inventory and expiry tracking
-- CA key-pair health checks
-- KRL (Key Revocation List) management
-- Trust material export
-- CA rotation preparation
+Core CA management script. Signs and renews user and host keys, tracks certificate inventory and expiry, manages the KRL, exports trust material, and prepares CA rotations.
 
 ### `lib/ssh-host-ca-manager.sh`
-Server-side companion script. Handles:
-- Auditing effective sshd trust configuration
-- Installing new host certificates (with rollback)
-- Adding user CA keys for overlap rotation
-- Deriving public keys from configured host private keys
+Server-side companion script. Audits effective sshd trust configuration, installs new host certificates with rollback, adds user CA keys for overlap rotation, and derives public keys from configured host private keys.
 
 ### `config/ssh-ca-manager.conf.example`
 Template configuration file. Copied to `/etc/ssh-ca-manager/config` on install.
 
 ## Configuration
 
-Config is loaded at startup from the first file found, in order:
+Config is loaded at startup from the first file found:
 
-1. `/etc/ssh-ca-manager/config` — system-wide (preferred)
-2. `~/.ssh-ca-manager/config` — per-user override
-3. `/opt/ssh-ca-manager/.env` — install-dir fallback
+1. `/etc/ssh-ca-manager/config` (system-wide, preferred)
+2. `~/.ssh-ca-manager/config` (per-user override)
+3. `/opt/ssh-ca-manager/.env` (install-dir fallback)
 
 | Variable | Default | Description |
 |---|---|---|
@@ -112,9 +101,4 @@ graph TD
 
 ## Security Model
 
-- CA private keys never leave `$SSH_CA_DIR` and are never displayed or exported
-- All managed directories are enforced to `700` (owner-only) on every startup
-- CA private keys are enforced to `600`, public keys to `644` on every startup
-- Symlinks anywhere in the CA directory are rejected at startup and abort execution
-- A flock prevents concurrent instances issuing duplicate serials
-- `ssh-host-ca-manager` never generates host keys or modifies `sshd_config` — it only replaces an already-configured `HostCertificate` path
+CA private keys never leave `$SSH_CA_DIR` and are never displayed or exported. All managed directories are enforced to `700` at startup, private keys to `600`, and public keys to `644`. Symlinks anywhere in the CA directory are rejected. A flock prevents concurrent instances issuing duplicate serials. `ssh-host-ca-manager` only replaces an already-configured `HostCertificate` path and will not generate host keys or touch `sshd_config`.
