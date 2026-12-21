@@ -13,3 +13,7 @@ SSH_CA_KRL_NAME=bonnyfields.krl
 
 # Days before expiry to flag certificates as EXPIRING (default: 30).
 # SSH_CA_WARN_DAYS=30
+
+# Path to the cloned repository, used by --update.
+# Defaults to /opt/ssh-ca-manager-repo if not set.
+# SSH_CA_MANAGER_REPO=/opt/ssh-ca-manager-repo
