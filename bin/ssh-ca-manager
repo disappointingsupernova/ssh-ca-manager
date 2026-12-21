@@ -17,4 +17,19 @@ for cfg in \
     fi
 done
 
+if [[ "${1-}" == "--update" ]]; then
+    [[ $EUID == 0 ]] || { echo "Run as root to update." >&2; exit 1; }
+    REPO_DIR="${SSH_CA_MANAGER_REPO:-/opt/ssh-ca-manager-repo}"
+    [[ -d "${REPO_DIR}/.git" ]] || {
+        echo "No git repository found at ${REPO_DIR}." >&2
+        echo "Set SSH_CA_MANAGER_REPO in your config if the repo is elsewhere." >&2
+        exit 1
+    }
+    echo "Pulling latest changes from ${REPO_DIR}..."
+    git -C "${REPO_DIR}" pull --ff-only || { echo "git pull failed." >&2; exit 1; }
+    echo "Re-running installer..."
+    bash "${REPO_DIR}/install.sh"
+    exit $?
+fi
+
 exec "${INSTALL_DIR}/lib/ssh-ca-manager.sh" "$@"
